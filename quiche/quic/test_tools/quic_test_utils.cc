@@ -4,10 +4,6 @@
 
 #include "quiche/quic/test_tools/quic_test_utils.h"
 
-#if defined(QUICHE_MOQ_TRACE)
-#include <quic_trace/trace.hpp>
-#endif
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -34,6 +30,7 @@
 #include "quiche/quic/core/quic_packet_creator.h"
 #include "quiche/quic/core/quic_packets.h"
 #include "quiche/quic/core/quic_time.h"
+#include "quiche/quic/core/quic_trace_utils.h"
 #include "quiche/quic/core/quic_types.h"
 #include "quiche/quic/core/quic_utils.h"
 #include "quiche/quic/core/quic_versions.h"
@@ -1440,13 +1437,10 @@ WriteResult TestPacketWriter::WritePacket(
     return WriteResult(WRITE_STATUS_OK, 0);
   }
   last_ecn_sent_ = params.ecn_codepoint;
-  WriteResult result(WRITE_STATUS_OK, last_packet_size_);
-#if defined(QUICHE_MOQ_TRACE)
   // The test writer stands in for an immediate send, so the packets it takes
   // end now.
-  result.quic_trace_sent_ns = quic_trace::now_ns();
-#endif
-  return result;
+  return QUIC_TRACE_SENT(WriteResult(WRITE_STATUS_OK, last_packet_size_),
+                         quic_trace::now_ns());
 }
 
 QuicPacketBuffer TestPacketWriter::GetNextWriteLocation(
