@@ -208,7 +208,15 @@ Two fixes belong to this fork and are not tracepoints:
    while the earlier fragments of the same object carried the `kNormal`
    placeholder. The relay must not read that as a malformed track, and it must not
    advance track state before the payload is complete. Unit tested by
-   `FragmentedObjectStatusIsKnownAtTheEnd`.
+   `FragmentedObjectStatusIsKnownAtTheEnd`. A cached object's status can now
+   change after it is inserted, so `CachedObject::metadata()` returns a copy
+   taken under the object's mutex rather than a reference.
+
+Both apply with or without `QUICHE_MOQ_TRACE`, so the untraced relay differs
+from upstream in the same way. Without them, upstream rejects the empty-prefix
+SUBSCRIBE_NAMESPACE the benchmark peer sends when its session starts, and marks
+the track malformed at the end of the first group whose last object arrives in
+more than one fragment.
 
 ## Verification
 
