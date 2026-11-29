@@ -2,5 +2,4 @@ bazel-*
 /bazel-outbase/
 moq_trace/artifacts/
 .devenv*
-.direnv/
 devenv.local.nix
