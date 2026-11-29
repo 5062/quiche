@@ -70,7 +70,22 @@ inline std::optional<quic_trace_packet_space> QuicTracePacketSpace(
   }
 }
 
+// Stamp a write's result with the instant its last send system call returned.
+inline WriteResult QuicTraceSent(WriteResult result,
+                                 std::optional<uint64_t> sent_ns) {
+  result.quic_trace_sent_ns = sent_ns;
+  return result;
+}
+
 }  // namespace quic
+
+// A write's result, stamped with `sent_ns` in the traced build. The untraced
+// build declares no `sent_ns`, so the macro drops it.
+#define QUIC_TRACE_SENT(result, sent_ns) ::quic::QuicTraceSent(result, sent_ns)
+
+#else
+
+#define QUIC_TRACE_SENT(result, sent_ns) (result)
 
 #endif  // defined(QUICHE_MOQ_TRACE)
 

@@ -638,16 +638,14 @@ WriteResult QuicUdpSocketApi::WritePacket(
     }
 #endif
   } while (rc < 0 && errno == EINTR);
-  WriteResult result =
-      rc >= 0 ? WriteResult(WRITE_STATUS_OK, rc)
-              : WriteResult((errno == EAGAIN || errno == EWOULDBLOCK)
-                                ? WRITE_STATUS_BLOCKED
-                                : WRITE_STATUS_ERROR,
-                            errno);
-#if defined(QUICHE_MOQ_TRACE)
-  result.quic_trace_sent_ns = sent_ns;
-#endif
-  return result;
+  if (rc >= 0) {
+    return QUIC_TRACE_SENT(WriteResult(WRITE_STATUS_OK, rc), sent_ns);
+  }
+  return QUIC_TRACE_SENT(WriteResult((errno == EAGAIN || errno == EWOULDBLOCK)
+                                         ? WRITE_STATUS_BLOCKED
+                                         : WRITE_STATUS_ERROR,
+                                     errno),
+                         sent_ns);
 }
 
 }  // namespace quic

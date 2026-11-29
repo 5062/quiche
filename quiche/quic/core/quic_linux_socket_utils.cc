@@ -12,7 +12,6 @@
 #include <cstdint>
 #include <string>
 
-#include "quiche/common/platform/api/quiche_logging.h"
 #include "quiche/quic/core/quic_syscall_wrapper.h"
 #include "quiche/quic/core/quic_trace_utils.h"
 #include "quiche/quic/core/quic_types.h"
@@ -20,6 +19,7 @@
 #include "quiche/quic/platform/api/quic_ip_address.h"
 #include "quiche/quic/platform/api/quic_logging.h"
 #include "quiche/quic/platform/api/quic_socket_address.h"
+#include "quiche/common/platform/api/quiche_logging.h"
 
 namespace quic {
 
@@ -308,23 +308,22 @@ WriteResult QuicLinuxSocketUtils::WritePacket(int fd, const QuicMsgHdr& hdr,
     }
 #endif
   } while (rc < 0 && errno == EINTR);
-
-  WriteResult result(WRITE_STATUS_OK, rc);
-  if (rc < 0) {
-    if (errno == ENOBUFS) {
-      QUIC_CODE_COUNT(quic_sendmsg_enobufs);
+  if (rc >= 0) {
+    return QUIC_TRACE_SENT(WriteResult(WRITE_STATUS_OK, rc), sent_ns);
+  }
+  if (errno == ENOBUFS) {
+    QUIC_CODE_COUNT(quic_sendmsg_enobufs);
+    if (enobufs_blocked) {
+      return QUIC_TRACE_SENT(WriteResult(WRITE_STATUS_BLOCKED, errno), sent_ns);
+    } else {
       errno = ENOBUFS;
     }
-    result = WriteResult((errno == EAGAIN || errno == EWOULDBLOCK ||
-                          (errno == ENOBUFS && enobufs_blocked))
-                             ? WRITE_STATUS_BLOCKED
-                             : WRITE_STATUS_ERROR,
-                         errno);
   }
-#if defined(QUICHE_MOQ_TRACE)
-  result.quic_trace_sent_ns = sent_ns;
-#endif
-  return result;
+  return QUIC_TRACE_SENT(WriteResult((errno == EAGAIN || errno == EWOULDBLOCK)
+                                         ? WRITE_STATUS_BLOCKED
+                                         : WRITE_STATUS_ERROR,
+                                     errno),
+                         sent_ns);
 }
 
 // static
@@ -332,6 +331,7 @@ WriteResult QuicLinuxSocketUtils::WriteMultiplePackets(int fd,
                                                        QuicMMsgHdr* mhdr,
                                                        int* num_packets_sent) {
   *num_packets_sent = 0;
+
   if (mhdr->num_msgs() <= 0) {
     return WriteResult(WRITE_STATUS_ERROR, EINVAL);
   }
@@ -363,26 +363,23 @@ WriteResult QuicLinuxSocketUtils::WriteMultiplePackets(int fd,
 #endif
   } while (rc < 0 && errno == EINTR);
 
-  WriteResult result;
   if (rc > 0) {
     *num_packets_sent = rc;
-    result = WriteResult(WRITE_STATUS_OK, mhdr->num_bytes_sent(rc));
-  } else {
-    if (rc == 0) {
-      QUIC_BUG(quic_bug_10598_3)
-          << "sendmmsg returned 0, returning WRITE_STATUS_ERROR. errno: "
-          << errno;
-      errno = EIO;
-    }
-    result = WriteResult((errno == EAGAIN || errno == EWOULDBLOCK)
-                             ? WRITE_STATUS_BLOCKED
-                             : WRITE_STATUS_ERROR,
-                         errno);
+
+    return QUIC_TRACE_SENT(
+        WriteResult(WRITE_STATUS_OK, mhdr->num_bytes_sent(rc)), sent_ns);
+  } else if (rc == 0) {
+    QUIC_BUG(quic_bug_10598_3)
+        << "sendmmsg returned 0, returning WRITE_STATUS_ERROR. errno: "
+        << errno;
+    errno = EIO;
   }
-#if defined(QUICHE_MOQ_TRACE)
-  result.quic_trace_sent_ns = sent_ns;
-#endif
-  return result;
+
+  return QUIC_TRACE_SENT(WriteResult((errno == EAGAIN || errno == EWOULDBLOCK)
+                                         ? WRITE_STATUS_BLOCKED
+                                         : WRITE_STATUS_ERROR,
+                                     errno),
+                         sent_ns);
 }
 
 }  // namespace quic
