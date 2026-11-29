@@ -22,10 +22,11 @@
   env.MOQ_TRACE_ICU_INCLUDE = "${pkgs.icu.dev}/include";
   env.MOQ_TRACE_ICU_LIBDIR = "${pkgs.icu.out}/lib";
 
-  # The moq_trace package is the CMake install of the sibling toolkit checkout.
-  # Point MOQ_TRACE_PREFIX elsewhere to use a different install.
+  # The moq_trace package is the CMake install of the toolkit that moq-workspace
+  # pins, which `just install-trace` writes. Point MOQ_TRACE_PREFIX elsewhere to
+  # use a different install.
   enterShell = ''
-    export MOQ_TRACE_PREFIX="''${MOQ_TRACE_PREFIX:-${config.devenv.root}/../moq-trace/target/install}"
+    export MOQ_TRACE_PREFIX="''${MOQ_TRACE_PREFIX:-${config.devenv.root}/../../moq-trace/target/install}"
     export PKG_CONFIG_PATH="$MOQ_TRACE_PREFIX/lib/pkgconfig''${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
     if ! pkg-config --exists moq_trace; then
       echo "moq_trace pkg-config package not found under $MOQ_TRACE_PREFIX" >&2
